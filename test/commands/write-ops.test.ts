@@ -53,7 +53,7 @@ describe('write ops dry run', () => {
 
     await runCommand(CustomersCreate, ['--name', 'Alice Smith', '--email', 'alice@example.com', '--dry-run'], client)
 
-    expect(stripAnsi(output())).toContain('[DRY RUN] POST /crm/v2/tenant/12345/customers')
+    expect(stripAnsi(output())).toContain('[DRY RUN] POST https://api-integration.servicetitan.io/crm/v2/tenant/12345/customers')
     expect(stripAnsi(output())).toContain('Body:')
     expect(stripAnsi(output())).toContain('"name": "Alice Smith"')
     expect(stripAnsi(output())).toContain('"email": "alice@example.com"')
@@ -82,7 +82,7 @@ describe('write ops dry run', () => {
       client,
     )
 
-    expect(stripAnsi(output())).toContain('[DRY RUN] POST /jpm/v2/tenant/12345/jobs')
+    expect(stripAnsi(output())).toContain('[DRY RUN] POST https://api-integration.servicetitan.io/jpm/v2/tenant/12345/jobs')
     expect(stripAnsi(output())).toContain('"customerId": 42')
     expect(stripAnsi(output())).toContain('"jobTypeId": 7')
     expect(stripAnsi(output())).toContain('"locationId": 99')
@@ -97,7 +97,7 @@ describe('write ops dry run', () => {
 
     await runCommand(JobsCancel, ['123', '--dry-run'], client)
 
-    expect(stripAnsi(output())).toContain('[DRY RUN] POST /jpm/v2/tenant/12345/jobs/123/cancel')
+    expect(stripAnsi(output())).toContain('[DRY RUN] POST https://api-integration.servicetitan.io/jpm/v2/tenant/12345/jobs/123/cancel')
     expect(stripAnsi(output())).toContain('Body:')
     expect(stripAnsi(output())).toContain('{}')
     expect(postSpy).not.toHaveBeenCalled()
@@ -113,7 +113,7 @@ describe('write ops dry run', () => {
       client,
     )
 
-    expect(stripAnsi(output())).toContain('[DRY RUN] POST /crm/v2/tenant/12345/locations')
+    expect(stripAnsi(output())).toContain('[DRY RUN] POST https://api-integration.servicetitan.io/crm/v2/tenant/12345/locations')
     expect(stripAnsi(output())).toContain('"name": "Main Residence"')
     expect(stripAnsi(output())).toContain('"customerId": 42')
     expect(stripAnsi(output())).toContain('"street": "123 Oak St"')
@@ -125,32 +125,32 @@ describe('write ops dry run', () => {
     {
       argv: ['42', '--phone', '602-555-0101', '--dry-run'],
       command: CustomersUpdate,
-      expected: ['[DRY RUN] PATCH /crm/v2/tenant/12345/customers/42', '"phone": "602-555-0101"'],
+      expected: ['[DRY RUN] PATCH https://api-integration.servicetitan.io/crm/v2/tenant/12345/customers/42', '"phone": "602-555-0101"'],
       label: 'customers update',
     },
     {
       argv: ['42', '--summary', 'Return visit', '--dry-run'],
       command: JobsUpdate,
-      expected: ['[DRY RUN] PATCH /jpm/v2/tenant/12345/jobs/42', '"summary": "Return visit"'],
+      expected: ['[DRY RUN] PATCH https://api-integration.servicetitan.io/jpm/v2/tenant/12345/jobs/42', '"summary": "Return visit"'],
       label: 'jobs update',
     },
     {
       argv: ['42', '--address', '456 Elm St', '--dry-run'],
       command: LocationsUpdate,
-      expected: ['[DRY RUN] PATCH /crm/v2/tenant/12345/locations/42', '"street": "456 Elm St"'],
+      expected: ['[DRY RUN] PATCH https://api-integration.servicetitan.io/crm/v2/tenant/12345/locations/42', '"street": "456 Elm St"'],
       label: 'locations update',
     },
     {
       argv: ['42', '--dry-run'],
       command: JobsComplete,
-      expected: ['[DRY RUN] POST /jpm/v2/tenant/12345/jobs/42/complete', '{}'],
+      expected: ['[DRY RUN] POST https://api-integration.servicetitan.io/jpm/v2/tenant/12345/jobs/42/complete', '{}'],
       label: 'jobs complete',
     },
     {
       argv: ['--appointment', '401992', '--tech', '52', '--dry-run'],
       command: DispatchAssign,
       expected: [
-        '[DRY RUN] POST /dispatch/v2/tenant/12345/appointment-assignments',
+        '[DRY RUN] POST https://api-integration.servicetitan.io/dispatch/v2/tenant/12345/appointment-assignments',
         '"appointmentId": 401992',
         '"technicianId": 52',
       ],
@@ -159,20 +159,20 @@ describe('write ops dry run', () => {
     {
       argv: ['210411', '--dry-run'],
       command: LeadsConvert,
-      expected: ['[DRY RUN] POST /crm/v2/tenant/12345/leads/210411/convert', '{}'],
+      expected: ['[DRY RUN] POST https://api-integration.servicetitan.io/crm/v2/tenant/12345/leads/210411/convert', '{}'],
       label: 'leads convert',
     },
     {
       argv: ['210411', '--reason', 'Not qualified', '--dry-run'],
       command: LeadsDismiss,
-      expected: ['[DRY RUN] POST /crm/v2/tenant/12345/leads/210411/dismiss', '"reason": "Not qualified"'],
+      expected: ['[DRY RUN] POST https://api-integration.servicetitan.io/crm/v2/tenant/12345/leads/210411/dismiss', '"reason": "Not qualified"'],
       label: 'leads dismiss',
     },
     {
       argv: ['310511', '--dry-run'],
       command: BookingsAccept,
       expected: [
-        '[DRY RUN] PATCH /crm/v2/tenant/12345/bookings/310511',
+        '[DRY RUN] PATCH https://api-integration.servicetitan.io/crm/v2/tenant/12345/bookings/310511',
         '"status": "Converted"',
       ],
       label: 'bookings accept',
@@ -181,7 +181,7 @@ describe('write ops dry run', () => {
       argv: ['310511', '--reason', 'Duplicate inquiry', '--dry-run'],
       command: BookingsDismiss,
       expected: [
-        '[DRY RUN] PATCH /crm/v2/tenant/12345/bookings/310511',
+        '[DRY RUN] PATCH https://api-integration.servicetitan.io/crm/v2/tenant/12345/bookings/310511',
         '"status": "Dismissed"',
         '"reason": "Duplicate inquiry"',
       ],
@@ -190,13 +190,13 @@ describe('write ops dry run', () => {
     {
       argv: ['730118', '--dry-run'],
       command: EstimatesSell,
-      expected: ['[DRY RUN] POST /sales/v2/tenant/12345/estimates/730118/sell', '{}'],
+      expected: ['[DRY RUN] POST https://api-integration.servicetitan.io/sales/v2/tenant/12345/estimates/730118/sell', '{}'],
       label: 'estimates sell',
     },
     {
       argv: ['730118', '--dry-run'],
       command: EstimatesUnsell,
-      expected: ['[DRY RUN] POST /sales/v2/tenant/12345/estimates/730118/unsell', '{}'],
+      expected: ['[DRY RUN] POST https://api-integration.servicetitan.io/sales/v2/tenant/12345/estimates/730118/unsell', '{}'],
       label: 'estimates unsell',
     },
   ]
@@ -222,8 +222,8 @@ function createDryRunContext(): {
   postSpy: MockInstance<ServiceTitanClient['post']>
 } {
   const {client, output} = createTestContext()
-  const postSpy = vi.spyOn(client, 'post')
-  const patchSpy = vi.spyOn(client, 'patch')
+  const postSpy = vi.spyOn(client, 'post').mockResolvedValue(undefined)
+  const patchSpy = vi.spyOn(client, 'patch').mockResolvedValue(undefined)
 
   return {
     client,

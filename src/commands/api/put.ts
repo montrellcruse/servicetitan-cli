@@ -1,11 +1,10 @@
 import {Args, Flags} from '@oclif/core'
 
 import {parseRequestBody} from '../../lib/api.js'
-import {BaseCommand, baseFlags} from '../../lib/base-command.js'
-import {printDryRun} from '../../lib/output.js'
-import {confirmAction} from '../../lib/prompts.js'
+import {baseFlags} from '../../lib/base-command.js'
+import {MutationCommand} from '../../lib/mutation-command.js'
 
-export default class ApiPut extends BaseCommand {
+export default class ApiPut extends MutationCommand {
   public static override description = 'Call any ServiceTitan PUT endpoint directly'
 
   public static override flags = {
@@ -38,21 +37,14 @@ export default class ApiPut extends BaseCommand {
       throw new Error('Path is required.')
     }
 
-    const resolvedPath = this.requireClient().resolveRawPath(path)
     const body = parseRequestBody(flags.body)
 
-    if (flags['dry-run']) {
-      printDryRun('PUT', resolvedPath, body)
-      return
-    }
-
-    const confirmed = await confirmAction(`Send PUT to ${resolvedPath}?`, flags.yes ?? false)
-
+    const confirmed = await this.confirmMutation(flags, {method: 'PUT', path, body, raw: true})
     if (!confirmed) {
       return
     }
 
     const response = await this.requireClient().putRaw<unknown>(path, body)
-    await this.renderPayload(response)
+    await this.renderMutation(response)
   }
 }

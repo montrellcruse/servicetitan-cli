@@ -1,12 +1,10 @@
 import {Args, Flags} from '@oclif/core'
 
 import {parseParamsFlag, parseRequestBody} from '../../lib/api.js'
-import {BaseCommand, baseFlags} from '../../lib/base-command.js'
-import {printDryRun, printSuccess} from '../../lib/output.js'
-import {confirmAction} from '../../lib/prompts.js'
-import {hasResponseBody} from '../../lib/write-ops.js'
+import {baseFlags} from '../../lib/base-command.js'
+import {MutationCommand} from '../../lib/mutation-command.js'
 
-export default class ApiDelete extends BaseCommand {
+export default class ApiDelete extends MutationCommand {
   public static override description = 'Call any ServiceTitan DELETE endpoint directly'
 
   public static override flags = {
@@ -41,32 +39,19 @@ export default class ApiDelete extends BaseCommand {
       throw new Error('Path is required.')
     }
 
-    const resolvedPath = this.requireClient().resolveRawPath(path)
-
+    const params = parseParamsFlag(flags.params)
     const body = flags.body ? parseRequestBody(flags.body) : undefined
 
-    if (flags['dry-run']) {
-      printDryRun('DELETE', resolvedPath, body)
-      return
-    }
-
-    const confirmed = await confirmAction(`Send DELETE to ${resolvedPath}?`, flags.yes ?? false)
-
+    const confirmed = await this.confirmMutation(flags, {method: 'DELETE', path, body, params, raw: true})
     if (!confirmed) {
       return
     }
 
-    const params = parseParamsFlag(flags.params)
     const response =
       body === undefined
         ? await this.requireClient().deleteRaw<unknown>(path, params)
         : await this.requireClient().deleteRawWithBody<unknown>(path, body, params)
 
-    if (!hasResponseBody(response)) {
-      printSuccess('DELETE request succeeded.')
-      return
-    }
-
-    await this.renderPayload(response)
+    await this.renderMutation(response, {emptyMessage: 'DELETE request succeeded.'})
   }
 }

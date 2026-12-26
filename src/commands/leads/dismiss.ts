@@ -1,10 +1,9 @@
 import {Args, Flags} from '@oclif/core'
 
-import {BaseCommand, baseFlags} from '../../lib/base-command.js'
-import {printDryRun, printSuccess} from '../../lib/output.js'
-import {confirmAction} from '../../lib/prompts.js'
+import {baseFlags} from '../../lib/base-command.js'
+import {MutationCommand} from '../../lib/mutation-command.js'
 
-export default class LeadsDismiss extends BaseCommand {
+export default class LeadsDismiss extends MutationCommand {
   public static override description = 'Dismiss a lead'
 
   public static override flags = {
@@ -39,18 +38,15 @@ export default class LeadsDismiss extends BaseCommand {
     const path = `/leads/${leadId}/dismiss`
     const body = flags.reason ? {reason: flags.reason} : {}
 
-    if (flags['dry-run']) {
-      printDryRun('POST', this.requireClient().resolvePath(path), body)
-      return
-    }
-
-    const confirmed = await confirmAction(`Dismiss lead ${leadId}?`, flags.yes ?? false)
-
+    const confirmed = await this.confirmMutation(flags, {
+      method: 'POST', path, body,
+      question: `Dismiss lead ${leadId}?`,
+    })
     if (!confirmed) {
       return
     }
 
-    await this.requireClient().post<unknown>(path, body)
-    printSuccess(`Lead ${leadId} dismissed.`)
+    const response = await this.requireClient().post<unknown>(path, body)
+    await this.renderMutation(response, {message: `Lead ${leadId} dismissed.`, tableMessageOnly: true})
   }
 }

@@ -918,7 +918,15 @@ st api put /crm/v2/tenant/{tenant}/customers/403219 --body '{"phone":"602-555-01
 st api delete /crm/v2/tenant/{tenant}/tags/118 --yes
 ```
 
-Mutation verbs prompt before sending unless `--yes` is passed. Use `--dry-run` to print the resolved method, path, and JSON body without making the request.
+Mutation commands prompt on stderr unless you pass `--yes`. The prompt shows the method,
+environment host, resolved path and serialized query. Use `--dry-run` to preview that
+target and the request body without sending anything, even with `--yes`. Previews may
+contain your input, so handle them as you would the request itself.
+
+With `--json`, `--output json` or `--output csv`, stdout contains only the result.
+Bodyless successes return `{"success":true}` or a CSV `success` column. Dry runs return
+`dryRun`, `method`, `url` and the supplied `body`. Declining a prompt sends nothing
+and leaves stdout empty.
 
 The escape hatch still gives you:
 

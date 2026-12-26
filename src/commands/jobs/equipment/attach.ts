@@ -1,11 +1,10 @@
 import {Args, Flags} from '@oclif/core'
 
-import {BaseCommand, baseFlags} from '../../../lib/base-command.js'
-import {printDryRun, printSuccess} from '../../../lib/output.js'
-import {confirmAction} from '../../../lib/prompts.js'
+import {baseFlags} from '../../../lib/base-command.js'
+import {MutationCommand} from '../../../lib/mutation-command.js'
 import {parseIntegerList} from '../../../lib/write-ops.js'
 
-export default class JobsEquipmentAttach extends BaseCommand {
+export default class JobsEquipmentAttach extends MutationCommand {
   public static override description = 'Attach installed equipment to a job'
 
   public static override flags = {
@@ -43,22 +42,15 @@ export default class JobsEquipmentAttach extends BaseCommand {
       equipmentIds: parseIntegerList(flags['equipment-ids'], 'Equipment IDs') ?? [],
     }
 
-    if (flags['dry-run']) {
-      printDryRun('POST', this.requireClient().resolvePath(path), body)
-      return
-    }
-
-    const confirmed = await confirmAction(
-      `Attach ${body.equipmentIds.length} equipment item${body.equipmentIds.length === 1 ? '' : 's'} to job ${jobId}?`,
-      flags.yes ?? false,
-    )
-
+    const confirmed = await this.confirmMutation(flags, {
+      method: 'POST', path, body,
+      question: `Attach ${body.equipmentIds.length} equipment item${body.equipmentIds.length === 1 ? '' : 's'} to job ${jobId}?`,
+    })
     if (!confirmed) {
       return
     }
 
     const response = await this.requireClient().post<unknown>(path, body)
-    printSuccess('Equipment attached to job.')
-    await this.renderPayload(response)
+    await this.renderMutation(response, {message: 'Equipment attached to job.'})
   }
 }

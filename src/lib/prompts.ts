@@ -76,7 +76,11 @@ export async function promptSecret(label: string): Promise<string> {
   })
 }
 
-export async function confirmAction(message: string, autoConfirm: boolean): Promise<boolean> {
+export async function confirmAction(
+  message: string,
+  autoConfirm: boolean,
+  output: NodeJS.WritableStream = process.stdout,
+): Promise<boolean> {
   if (autoConfirm) {
     return true
   }
@@ -87,7 +91,7 @@ export async function confirmAction(message: string, autoConfirm: boolean): Prom
 
   const rl = createInterface({
     input: process.stdin,
-    output: process.stdout,
+    output,
   })
 
   try {

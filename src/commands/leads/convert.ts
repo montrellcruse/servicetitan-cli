@@ -1,10 +1,9 @@
 import {Args, Flags} from '@oclif/core'
 
-import {BaseCommand, baseFlags} from '../../lib/base-command.js'
-import {printDryRun, printSuccess} from '../../lib/output.js'
-import {confirmAction} from '../../lib/prompts.js'
+import {baseFlags} from '../../lib/base-command.js'
+import {MutationCommand} from '../../lib/mutation-command.js'
 
-export default class LeadsConvert extends BaseCommand {
+export default class LeadsConvert extends MutationCommand {
   public static override description = 'Convert a lead into a booking'
 
   public static override flags = {
@@ -36,18 +35,15 @@ export default class LeadsConvert extends BaseCommand {
     const path = `/leads/${leadId}/convert`
     const body = {}
 
-    if (flags['dry-run']) {
-      printDryRun('POST', this.requireClient().resolvePath(path), body)
-      return
-    }
-
-    const confirmed = await confirmAction(`Convert lead ${leadId} to a booking?`, flags.yes ?? false)
-
+    const confirmed = await this.confirmMutation(flags, {
+      method: 'POST', path, body,
+      question: `Convert lead ${leadId} to a booking?`,
+    })
     if (!confirmed) {
       return
     }
 
-    await this.requireClient().post<unknown>(path, body)
-    printSuccess(`Lead ${leadId} converted.`)
+    const response = await this.requireClient().post<unknown>(path, body)
+    await this.renderMutation(response, {message: `Lead ${leadId} converted.`, tableMessageOnly: true})
   }
 }

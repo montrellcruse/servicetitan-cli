@@ -65,7 +65,7 @@ describe('ST-77 CLI refresh', () => {
     )
 
     const rendered = stripAnsi(output())
-    expect(rendered).toContain('[DRY RUN] PATCH /jpm/v2/tenant/12345/jobs/845118')
+    expect(rendered).toContain('[DRY RUN] PATCH https://api-integration.servicetitan.io/jpm/v2/tenant/12345/jobs/845118')
     expect(rendered).toContain('"summaryOfWork": "Replaced capacitor and verified startup."')
     expect(patchSpy).not.toHaveBeenCalled()
   })
@@ -89,7 +89,7 @@ describe('ST-77 CLI refresh', () => {
     expect(stripAnsi(output())).toContain('[10,11]')
 
     await JobsEquipmentAttach.run(['123', '--equipment-ids', '10,11', '--dry-run'], process.cwd())
-    expect(stripAnsi(output())).toContain('[DRY RUN] POST /jpm/v2/tenant/12345/jobs/123/equipment')
+    expect(stripAnsi(output())).toContain('[DRY RUN] POST https://api-integration.servicetitan.io/jpm/v2/tenant/12345/jobs/123/equipment')
     expect(postSpy).not.toHaveBeenCalled()
 
     await JobsEquipmentDetach.run(['123', '--equipment-id', '10', '--yes'], process.cwd())
@@ -115,7 +115,7 @@ describe('ST-77 CLI refresh', () => {
     )
 
     const rendered = stripAnsi(output())
-    expect(rendered).toContain('[DRY RUN] POST /jpm/v2/tenant/12345/appointments/456/summaries')
+    expect(rendered).toContain('[DRY RUN] POST https://api-integration.servicetitan.io/jpm/v2/tenant/12345/appointments/456/summaries')
     expect(rendered).toContain('"technicianId": 789')
     expect(rendered).toContain('"notes": "Completed diagnostic summary."')
     expect(postSpy).not.toHaveBeenCalled()

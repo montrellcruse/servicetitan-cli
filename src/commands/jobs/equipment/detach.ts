@@ -1,11 +1,9 @@
 import {Args, Flags} from '@oclif/core'
 
-import {BaseCommand, baseFlags} from '../../../lib/base-command.js'
-import {printDryRun, printSuccess} from '../../../lib/output.js'
-import {confirmAction} from '../../../lib/prompts.js'
-import {hasResponseBody} from '../../../lib/write-ops.js'
+import {baseFlags} from '../../../lib/base-command.js'
+import {MutationCommand} from '../../../lib/mutation-command.js'
 
-export default class JobsEquipmentDetach extends BaseCommand {
+export default class JobsEquipmentDetach extends MutationCommand {
   public static override description = 'Detach one installed equipment item from a job'
 
   public static override flags = {
@@ -40,24 +38,15 @@ export default class JobsEquipmentDetach extends BaseCommand {
 
     const path = `/jobs/${jobId}/equipment/${flags['equipment-id']}`
 
-    if (flags['dry-run']) {
-      printDryRun('DELETE', this.requireClient().resolvePath(path))
-      return
-    }
-
-    const confirmed = await confirmAction(
-      `Detach equipment ${flags['equipment-id']} from job ${jobId}?`,
-      flags.yes ?? false,
-    )
-
+    const confirmed = await this.confirmMutation(flags, {
+      method: 'DELETE', path,
+      question: `Detach equipment ${flags['equipment-id']} from job ${jobId}?`,
+    })
     if (!confirmed) {
       return
     }
 
     const response = await this.requireClient().delete<unknown>(path)
-    printSuccess('Equipment detached from job.')
-    if (hasResponseBody(response)) {
-      await this.renderPayload(response)
-    }
+    await this.renderMutation(response, {message: 'Equipment detached from job.'})
   }
 }

@@ -1,10 +1,9 @@
 import {Args, Flags} from '@oclif/core'
 
 import {extractResponseRecords} from '../../lib/api.js'
-import {BaseCommand, baseFlags} from '../../lib/base-command.js'
+import {baseFlags} from '../../lib/base-command.js'
 import {toCustomerDetail} from '../../lib/entities.js'
-import {printDryRun, printSuccess} from '../../lib/output.js'
-import {confirmAction} from '../../lib/prompts.js'
+import {MutationCommand} from '../../lib/mutation-command.js'
 import {buildAddressBody, buildRequestBody} from '../../lib/write-ops.js'
 
 const CUSTOMER_DETAIL_FIELDS = [
@@ -20,7 +19,7 @@ const CUSTOMER_DETAIL_FIELDS = [
   'zip',
 ]
 
-export default class CustomersUpdate extends BaseCommand {
+export default class CustomersUpdate extends MutationCommand {
   public static override description = 'Update a customer'
 
   public static override flags = {
@@ -82,13 +81,10 @@ export default class CustomersUpdate extends BaseCommand {
       throw new Error('At least one field must be provided.')
     }
 
-    if (flags['dry-run']) {
-      printDryRun('PATCH', this.requireClient().resolvePath(path), body)
-      return
-    }
-
-    const confirmed = await confirmAction(`Update customer ${customerId}?`, flags.yes ?? false)
-
+    const confirmed = await this.confirmMutation(flags, {
+      method: 'PATCH', path, body,
+      question: `Update customer ${customerId}?`,
+    })
     if (!confirmed) {
       return
     }
@@ -96,7 +92,9 @@ export default class CustomersUpdate extends BaseCommand {
     const response = await this.requireClient().patch<unknown>(path, body)
     const customer = toCustomerDetail(extractResponseRecords(response)[0] ?? response)
 
-    printSuccess('Customer updated.')
-    await this.renderRecord(customer, {defaultFields: CUSTOMER_DETAIL_FIELDS})
+    await this.renderMutation(response, {
+      message: 'Customer updated.',
+      detail: {record: customer, fields: CUSTOMER_DETAIL_FIELDS},
+    })
   }
 }

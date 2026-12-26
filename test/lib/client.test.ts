@@ -12,6 +12,15 @@ describe('ServiceTitanClient path resolution', () => {
     expect(client.addApiPrefix('/technicians/10')).toBe('/settings/v2/tenant/12345/technicians/10')
   })
 
+  it('uses the configured host, tenant and query serializer without sending', () => {
+    const client = new ServiceTitanClient({
+      appKey: 'stub', clientId: 'stub', clientSecret: 'stub', environment: 'production', tenantId: '88',
+    })
+    expect(client.requestUrl('/customers', {params: {q: 'a & b'}}))
+      .toBe('https://api.servicetitan.io/crm/v2/tenant/88/customers?q=a+%26+b')
+    expect(client.requestUrl('/raw/{tenant}', {raw: true})).toBe('https://api.servicetitan.io/raw/88')
+  })
+
   it('does not double-prefix fully qualified paths', () => {
     const client = createClient()
     expect(client.addApiPrefix('/crm/v2/tenant/12345/customers')).toBe(

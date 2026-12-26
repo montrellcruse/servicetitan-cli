@@ -21,7 +21,7 @@ interface CreateTestContextOptions {
   profileName?: string
 }
 
-type InitializeRuntimeMock = (flags: {compact?: boolean; output?: string}) => Promise<{
+type InitializeRuntimeMock = (flags: {compact?: boolean; json?: boolean; output?: string}) => Promise<{
   client: ServiceTitanClient
   config: ConfigFile
   profile?: ProfileConfig
@@ -59,11 +59,12 @@ export function createTestContext(
     initializeRuntime: InitializeRuntimeMock
   }
   const initializeRuntime = vi.spyOn(runtimeTarget, 'initializeRuntime').mockImplementation(
-    function mockInitializeRuntime(this: BaseCommand, flags: {compact?: boolean; output?: string}) {
+    function mockInitializeRuntime(this: BaseCommand, flags: {compact?: boolean; json?: boolean; output?: string}) {
       this.outputFormat =
         flags.output === 'json' || flags.output === 'csv' || flags.output === 'table'
           ? flags.output
           : config.output
+      if (flags.json) this.outputFormat = 'json'
       this.compact = Boolean(flags.compact ?? config.compact)
       this.client = client
       this.configData = config
