@@ -1,10 +1,9 @@
 import {Args, Flags} from '@oclif/core'
 
-import {BaseCommand, baseFlags} from '../../lib/base-command.js'
-import {printDryRun, printSuccess} from '../../lib/output.js'
-import {confirmAction} from '../../lib/prompts.js'
+import {baseFlags} from '../../lib/base-command.js'
+import {MutationCommand} from '../../lib/mutation-command.js'
 
-export default class JobsComplete extends BaseCommand {
+export default class JobsComplete extends MutationCommand {
   public static override description = 'Mark a job as complete'
 
   public static override flags = {
@@ -36,18 +35,15 @@ export default class JobsComplete extends BaseCommand {
     const path = `/jobs/${jobId}/complete`
     const body = {}
 
-    if (flags['dry-run']) {
-      printDryRun('POST', this.requireClient().resolvePath(path), body)
-      return
-    }
-
-    const confirmed = await confirmAction(`Mark job ${jobId} as complete?`, flags.yes ?? false)
-
+    const confirmed = await this.confirmMutation(flags, {
+      method: 'POST', path, body,
+      question: `Mark job ${jobId} as complete?`,
+    })
     if (!confirmed) {
       return
     }
 
-    await this.requireClient().post<unknown>(path, body)
-    printSuccess(`Job ${jobId} marked complete.`)
+    const response = await this.requireClient().post<unknown>(path, body)
+    await this.renderMutation(response, {message: `Job ${jobId} marked complete.`, tableMessageOnly: true})
   }
 }

@@ -1,11 +1,10 @@
 import {Flags} from '@oclif/core'
 
 import {extractResponseRecords} from '../../lib/api.js'
-import {BaseCommand, baseFlags} from '../../lib/base-command.js'
+import {baseFlags} from '../../lib/base-command.js'
 import {assertDateString} from '../../lib/date-ranges.js'
 import {toJobDetail} from '../../lib/entities.js'
-import {printDryRun, printSuccess} from '../../lib/output.js'
-import {confirmAction} from '../../lib/prompts.js'
+import {MutationCommand} from '../../lib/mutation-command.js'
 import {buildRequestBody, normalizeJobPriority} from '../../lib/write-ops.js'
 
 const JOB_DETAIL_FIELDS = [
@@ -21,7 +20,7 @@ const JOB_DETAIL_FIELDS = [
   'created',
 ]
 
-export default class JobsBook extends BaseCommand {
+export default class JobsBook extends MutationCommand {
   public static override description = 'Book a job'
 
   public static override flags = {
@@ -79,16 +78,10 @@ export default class JobsBook extends BaseCommand {
       ['businessUnitId', flags['business-unit']],
     ])
 
-    if (flags['dry-run']) {
-      printDryRun('POST', this.requireClient().resolvePath(path), body)
-      return
-    }
-
-    const confirmed = await confirmAction(
-      `Book job for customer ${flags.customer} on ${scheduledDate}?`,
-      flags.yes ?? false,
-    )
-
+    const confirmed = await this.confirmMutation(flags, {
+      method: 'POST', path, body,
+      question: `Book job for customer ${flags.customer} on ${scheduledDate}?`,
+    })
     if (!confirmed) {
       return
     }
@@ -97,7 +90,10 @@ export default class JobsBook extends BaseCommand {
     const job = toJobDetail(extractResponseRecords(response)[0] ?? response)
     const jobId = typeof job.id === 'number' || typeof job.id === 'string' ? job.id : ''
 
-    printSuccess(`Job booked: ID ${jobId}`)
-    await this.renderRecord(job, {defaultFields: JOB_DETAIL_FIELDS})
+    await this.renderMutation(response, {
+      message: `Job booked: ID ${jobId}`,
+      emptyMessage: 'Job booked.',
+      detail: {record: job, fields: JOB_DETAIL_FIELDS},
+    })
   }
 }

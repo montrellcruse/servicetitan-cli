@@ -1,11 +1,10 @@
 import {Args, Flags} from '@oclif/core'
 
-import {BaseCommand, baseFlags} from '../../lib/base-command.js'
-import {printDryRun, printSuccess} from '../../lib/output.js'
-import {confirmAction} from '../../lib/prompts.js'
+import {baseFlags} from '../../lib/base-command.js'
+import {MutationCommand} from '../../lib/mutation-command.js'
 import {buildRequestBody} from '../../lib/write-ops.js'
 
-export default class AppointmentsSetSummary extends BaseCommand {
+export default class AppointmentsSetSummary extends MutationCommand {
   public static override description =
     'Set an appointment summary. Private preview: only works for accounts with the ServiceTitan feature enabled.'
 
@@ -49,22 +48,15 @@ export default class AppointmentsSetSummary extends BaseCommand {
       ['technicianId', flags.technician],
     ])
 
-    if (flags['dry-run']) {
-      printDryRun('POST', this.requireClient().resolvePath(path), body)
-      return
-    }
-
-    const confirmed = await confirmAction(
-      `Set summary for appointment ${appointmentId}?`,
-      flags.yes ?? false,
-    )
-
+    const confirmed = await this.confirmMutation(flags, {
+      method: 'POST', path, body,
+      question: `Set summary for appointment ${appointmentId}?`,
+    })
     if (!confirmed) {
       return
     }
 
     const response = await this.requireClient().post<unknown>(path, body)
-    printSuccess('Appointment summary set.')
-    await this.renderPayload(response)
+    await this.renderMutation(response, {message: 'Appointment summary set.'})
   }
 }

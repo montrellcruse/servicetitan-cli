@@ -67,7 +67,7 @@ describe('api escape hatch', () => {
       process.cwd(),
     )
 
-    expect(stripAnsi(output())).toContain('[DRY RUN] POST /crm/v2/tenant/12345/customers')
+    expect(stripAnsi(output())).toContain('[DRY RUN] POST https://api-integration.servicetitan.io/crm/v2/tenant/12345/customers')
     expect(stripAnsi(output())).toContain('"name": "Greenway Fitness"')
     expect(postRawSpy).not.toHaveBeenCalled()
     expect(putRawSpy).not.toHaveBeenCalled()
@@ -87,7 +87,7 @@ describe('api escape hatch', () => {
       process.cwd(),
     )
 
-    expect(stripAnsi(output())).toContain('[DRY RUN] PUT /crm/v2/tenant/12345/customers/42')
+    expect(stripAnsi(output())).toContain('[DRY RUN] PUT https://api-integration.servicetitan.io/crm/v2/tenant/12345/customers/42')
     expect(stripAnsi(output())).toContain('"phone": "602-555-0101"')
     expect(postRawSpy).not.toHaveBeenCalled()
     expect(putRawSpy).not.toHaveBeenCalled()
@@ -99,7 +99,7 @@ describe('api escape hatch', () => {
 
     await ApiDelete.run(['/crm/v2/tenant/{tenant}/tags/118', '--dry-run'], process.cwd())
 
-    expect(stripAnsi(output())).toContain('[DRY RUN] DELETE /crm/v2/tenant/12345/tags/118')
+    expect(stripAnsi(output())).toContain('[DRY RUN] DELETE https://api-integration.servicetitan.io/crm/v2/tenant/12345/tags/118')
     expect(stripAnsi(output())).not.toContain('Body:')
     expect(postRawSpy).not.toHaveBeenCalled()
     expect(putRawSpy).not.toHaveBeenCalled()
@@ -116,9 +116,9 @@ function createApiContext(): {
 } {
   const {client: apiClient, output} = createTestContext()
   const getRawSpy = vi.spyOn(apiClient, 'getRaw')
-  const postRawSpy = vi.spyOn(apiClient, 'postRaw')
-  const putRawSpy = vi.spyOn(apiClient, 'putRaw')
-  const deleteRawSpy = vi.spyOn(apiClient, 'deleteRaw')
+  const postRawSpy = vi.spyOn(apiClient, 'postRaw').mockResolvedValue(undefined)
+  const putRawSpy = vi.spyOn(apiClient, 'putRaw').mockResolvedValue(undefined)
+  const deleteRawSpy = vi.spyOn(apiClient, 'deleteRaw').mockResolvedValue(undefined)
 
   return {
     deleteRawSpy,

@@ -1,10 +1,9 @@
 import {Flags} from '@oclif/core'
 
 import {extractResponseRecords} from '../../lib/api.js'
-import {BaseCommand, baseFlags} from '../../lib/base-command.js'
+import {baseFlags} from '../../lib/base-command.js'
 import {toLocationDetail} from '../../lib/entities.js'
-import {printDryRun, printSuccess} from '../../lib/output.js'
-import {confirmAction} from '../../lib/prompts.js'
+import {MutationCommand} from '../../lib/mutation-command.js'
 import {buildAddressBody, buildRequestBody} from '../../lib/write-ops.js'
 
 const LOCATION_DETAIL_FIELDS = [
@@ -20,7 +19,7 @@ const LOCATION_DETAIL_FIELDS = [
   'notes',
 ]
 
-export default class LocationsCreate extends BaseCommand {
+export default class LocationsCreate extends MutationCommand {
   public static override description = 'Create a location'
 
   public static override flags = {
@@ -55,16 +54,10 @@ export default class LocationsCreate extends BaseCommand {
       ['address', buildAddressBody({address: flags.address})],
     ])
 
-    if (flags['dry-run']) {
-      printDryRun('POST', this.requireClient().resolvePath(path), body)
-      return
-    }
-
-    const confirmed = await confirmAction(
-      `Create location '${flags.name}' for customer ${flags.customer}?`,
-      flags.yes ?? false,
-    )
-
+    const confirmed = await this.confirmMutation(flags, {
+      method: 'POST', path, body,
+      question: `Create location '${flags.name}' for customer ${flags.customer}?`,
+    })
     if (!confirmed) {
       return
     }
@@ -73,7 +66,10 @@ export default class LocationsCreate extends BaseCommand {
     const location = toLocationDetail(extractResponseRecords(response)[0] ?? response)
     const locationId = typeof location.id === 'number' || typeof location.id === 'string' ? location.id : ''
 
-    printSuccess(`Location created: ID ${locationId}`)
-    await this.renderRecord(location, {defaultFields: LOCATION_DETAIL_FIELDS})
+    await this.renderMutation(response, {
+      message: `Location created: ID ${locationId}`,
+      emptyMessage: 'Location created.',
+      detail: {record: location, fields: LOCATION_DETAIL_FIELDS},
+    })
   }
 }

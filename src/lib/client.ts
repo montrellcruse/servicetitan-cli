@@ -185,6 +185,11 @@ export class ServiceTitanClient {
     return this.addApiPrefix(this.resolveRawPath(path))
   }
 
+  public requestUrl(path: string, options: {raw?: boolean; params?: Record<string, unknown>} = {}): string {
+    const url = options.raw ? this.resolveRawPath(path) : this.resolvePath(path)
+    return this.http.getUri({url, params: options.params})
+  }
+
   public async ensureToken(forceRefresh = false): Promise<string> {
     if (!forceRefresh && this.hasValidToken()) {
       return this.tokenCache!.accessToken

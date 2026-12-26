@@ -1,11 +1,10 @@
 import {Args, Flags} from '@oclif/core'
 
 import {extractResponseRecords} from '../../lib/api.js'
-import {BaseCommand, baseFlags} from '../../lib/base-command.js'
+import {baseFlags} from '../../lib/base-command.js'
 import {assertDateString} from '../../lib/date-ranges.js'
 import {toJobDetail} from '../../lib/entities.js'
-import {printDryRun, printSuccess} from '../../lib/output.js'
-import {confirmAction} from '../../lib/prompts.js'
+import {MutationCommand} from '../../lib/mutation-command.js'
 import {buildRequestBody, normalizeJobPriority} from '../../lib/write-ops.js'
 
 const JOB_DETAIL_FIELDS = [
@@ -22,7 +21,7 @@ const JOB_DETAIL_FIELDS = [
   'created',
 ]
 
-export default class JobsUpdate extends BaseCommand {
+export default class JobsUpdate extends MutationCommand {
   public static override description = 'Update a job'
 
   public static override flags = {
@@ -85,13 +84,10 @@ export default class JobsUpdate extends BaseCommand {
       throw new Error('At least one field must be provided.')
     }
 
-    if (flags['dry-run']) {
-      printDryRun('PATCH', this.requireClient().resolvePath(path), body)
-      return
-    }
-
-    const confirmed = await confirmAction(`Update job ${jobId}?`, flags.yes ?? false)
-
+    const confirmed = await this.confirmMutation(flags, {
+      method: 'PATCH', path, body,
+      question: `Update job ${jobId}?`,
+    })
     if (!confirmed) {
       return
     }
@@ -99,7 +95,9 @@ export default class JobsUpdate extends BaseCommand {
     const response = await this.requireClient().patch<unknown>(path, body)
     const job = toJobDetail(extractResponseRecords(response)[0] ?? response)
 
-    printSuccess('Job updated.')
-    await this.renderRecord(job, {defaultFields: JOB_DETAIL_FIELDS})
+    await this.renderMutation(response, {
+      message: 'Job updated.',
+      detail: {record: job, fields: JOB_DETAIL_FIELDS},
+    })
   }
 }

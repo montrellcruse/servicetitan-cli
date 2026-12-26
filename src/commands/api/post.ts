@@ -1,11 +1,10 @@
 import {Args, Flags} from '@oclif/core'
 
 import {parseRequestBody} from '../../lib/api.js'
-import {BaseCommand, baseFlags} from '../../lib/base-command.js'
-import {printDryRun} from '../../lib/output.js'
-import {confirmAction} from '../../lib/prompts.js'
+import {baseFlags} from '../../lib/base-command.js'
+import {MutationCommand} from '../../lib/mutation-command.js'
 
-export default class ApiPost extends BaseCommand {
+export default class ApiPost extends MutationCommand {
   public static override description = 'Call any ServiceTitan POST endpoint directly'
 
   public static override flags = {
@@ -38,21 +37,14 @@ export default class ApiPost extends BaseCommand {
       throw new Error('Path is required.')
     }
 
-    const resolvedPath = this.requireClient().resolveRawPath(path)
     const body = parseRequestBody(flags.body)
 
-    if (flags['dry-run']) {
-      printDryRun('POST', resolvedPath, body)
-      return
-    }
-
-    const confirmed = await confirmAction(`Send POST to ${resolvedPath}?`, flags.yes ?? false)
-
+    const confirmed = await this.confirmMutation(flags, {method: 'POST', path, body, raw: true})
     if (!confirmed) {
       return
     }
 
     const response = await this.requireClient().postRaw<unknown>(path, body)
-    await this.renderPayload(response)
+    await this.renderMutation(response)
   }
 }

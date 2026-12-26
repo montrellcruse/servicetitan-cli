@@ -392,9 +392,13 @@ All mutating commands follow a three-layer safety model:
 
 ### 1. `--dry-run`
 
-Prints the request body (as JSON) without making any API call. Implemented in each write command before the actual `client.post/put/patch/delete` call.
+`MutationCommand.confirmMutation` resolves the URL with the client's Axios serializer
+and prints the method, target and supplied body before any transport call. It returns
+false on a dry run or a declined prompt. Commands retain their distinct raw and
+module-aware transport calls, including both forms of DELETE. Confirmations go
+to stderr. `renderMutation` keeps human success messages in table mode.
 
-### 2. `confirmAction(message, autoConfirm)`
+### 2. `confirmAction(message, autoConfirm, output)`
 
 Interactive Y/N prompt before executing destructive operations (cancel job, dismiss lead, etc.):
 

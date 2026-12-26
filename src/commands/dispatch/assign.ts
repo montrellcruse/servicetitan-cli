@@ -1,10 +1,9 @@
 import {Flags} from '@oclif/core'
 
-import {BaseCommand, baseFlags} from '../../lib/base-command.js'
-import {printDryRun, printSuccess} from '../../lib/output.js'
-import {confirmAction} from '../../lib/prompts.js'
+import {baseFlags} from '../../lib/base-command.js'
+import {MutationCommand} from '../../lib/mutation-command.js'
 
-export default class DispatchAssign extends BaseCommand {
+export default class DispatchAssign extends MutationCommand {
   public static override description = 'Assign a technician to an appointment'
 
   public static override flags = {
@@ -34,21 +33,15 @@ export default class DispatchAssign extends BaseCommand {
       technicianId: flags.tech,
     }
 
-    if (flags['dry-run']) {
-      printDryRun('POST', this.requireClient().resolvePath(path), body)
-      return
-    }
-
-    const confirmed = await confirmAction(
-      `Assign technician ${flags.tech} to appointment ${flags.appointment}?`,
-      flags.yes ?? false,
-    )
-
+    const confirmed = await this.confirmMutation(flags, {
+      method: 'POST', path, body,
+      question: `Assign technician ${flags.tech} to appointment ${flags.appointment}?`,
+    })
     if (!confirmed) {
       return
     }
 
-    await this.requireClient().post<unknown>(path, body)
-    printSuccess('Assignment created.')
+    const response = await this.requireClient().post<unknown>(path, body)
+    await this.renderMutation(response, {message: 'Assignment created.', tableMessageOnly: true})
   }
 }

@@ -1,10 +1,9 @@
 import {Args, Flags} from '@oclif/core'
 
 import {extractResponseRecords} from '../../lib/api.js'
-import {BaseCommand, baseFlags} from '../../lib/base-command.js'
+import {baseFlags} from '../../lib/base-command.js'
 import {toLocationDetail} from '../../lib/entities.js'
-import {printDryRun, printSuccess} from '../../lib/output.js'
-import {confirmAction} from '../../lib/prompts.js'
+import {MutationCommand} from '../../lib/mutation-command.js'
 import {buildAddressBody, buildRequestBody} from '../../lib/write-ops.js'
 
 const LOCATION_DETAIL_FIELDS = [
@@ -20,7 +19,7 @@ const LOCATION_DETAIL_FIELDS = [
   'notes',
 ]
 
-export default class LocationsUpdate extends BaseCommand {
+export default class LocationsUpdate extends MutationCommand {
   public static override description = 'Update a location'
 
   public static override flags = {
@@ -74,13 +73,10 @@ export default class LocationsUpdate extends BaseCommand {
       throw new Error('At least one field must be provided.')
     }
 
-    if (flags['dry-run']) {
-      printDryRun('PATCH', this.requireClient().resolvePath(path), body)
-      return
-    }
-
-    const confirmed = await confirmAction(`Update location ${locationId}?`, flags.yes ?? false)
-
+    const confirmed = await this.confirmMutation(flags, {
+      method: 'PATCH', path, body,
+      question: `Update location ${locationId}?`,
+    })
     if (!confirmed) {
       return
     }
@@ -88,7 +84,9 @@ export default class LocationsUpdate extends BaseCommand {
     const response = await this.requireClient().patch<unknown>(path, body)
     const location = toLocationDetail(extractResponseRecords(response)[0] ?? response)
 
-    printSuccess('Location updated.')
-    await this.renderRecord(location, {defaultFields: LOCATION_DETAIL_FIELDS})
+    await this.renderMutation(response, {
+      message: 'Location updated.',
+      detail: {record: location, fields: LOCATION_DETAIL_FIELDS},
+    })
   }
 }

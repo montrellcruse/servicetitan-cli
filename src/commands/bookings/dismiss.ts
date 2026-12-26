@@ -1,11 +1,10 @@
 import {Args, Flags} from '@oclif/core'
 
-import {BaseCommand, baseFlags} from '../../lib/base-command.js'
-import {printDryRun, printSuccess} from '../../lib/output.js'
-import {confirmAction} from '../../lib/prompts.js'
+import {baseFlags} from '../../lib/base-command.js'
+import {MutationCommand} from '../../lib/mutation-command.js'
 import {buildRequestBody} from '../../lib/write-ops.js'
 
-export default class BookingsDismiss extends BaseCommand {
+export default class BookingsDismiss extends MutationCommand {
   public static override description = 'Dismiss a booking'
 
   public static override flags = {
@@ -43,18 +42,15 @@ export default class BookingsDismiss extends BaseCommand {
       ['reason', flags.reason],
     ])
 
-    if (flags['dry-run']) {
-      printDryRun('PATCH', this.requireClient().resolvePath(path), body)
-      return
-    }
-
-    const confirmed = await confirmAction(`Dismiss booking ${bookingId}?`, flags.yes ?? false)
-
+    const confirmed = await this.confirmMutation(flags, {
+      method: 'PATCH', path, body,
+      question: `Dismiss booking ${bookingId}?`,
+    })
     if (!confirmed) {
       return
     }
 
-    await this.requireClient().patch<unknown>(path, body)
-    printSuccess(`Booking ${bookingId} dismissed.`)
+    const response = await this.requireClient().patch<unknown>(path, body)
+    await this.renderMutation(response, {message: `Booking ${bookingId} dismissed.`, tableMessageOnly: true})
   }
 }

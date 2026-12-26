@@ -1,10 +1,9 @@
 import {Args, Flags} from '@oclif/core'
 
-import {BaseCommand, baseFlags} from '../../lib/base-command.js'
-import {printDryRun, printSuccess} from '../../lib/output.js'
-import {confirmAction} from '../../lib/prompts.js'
+import {baseFlags} from '../../lib/base-command.js'
+import {MutationCommand} from '../../lib/mutation-command.js'
 
-export default class EstimatesUnsell extends BaseCommand {
+export default class EstimatesUnsell extends MutationCommand {
   public static override description = 'Unsell an estimate'
 
   public static override flags = {
@@ -36,18 +35,15 @@ export default class EstimatesUnsell extends BaseCommand {
     const path = `/estimates/${estimateId}/unsell`
     const body = {}
 
-    if (flags['dry-run']) {
-      printDryRun('POST', this.requireClient().resolvePath(path), body)
-      return
-    }
-
-    const confirmed = await confirmAction(`Unsell estimate ${estimateId}?`, flags.yes ?? false)
-
+    const confirmed = await this.confirmMutation(flags, {
+      method: 'POST', path, body,
+      question: `Unsell estimate ${estimateId}?`,
+    })
     if (!confirmed) {
       return
     }
 
-    await this.requireClient().post<unknown>(path, body)
-    printSuccess(`Estimate ${estimateId} unsold.`)
+    const response = await this.requireClient().post<unknown>(path, body)
+    await this.renderMutation(response, {message: `Estimate ${estimateId} unsold.`, tableMessageOnly: true})
   }
 }

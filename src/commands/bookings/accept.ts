@@ -1,10 +1,9 @@
 import {Args, Flags} from '@oclif/core'
 
-import {BaseCommand, baseFlags} from '../../lib/base-command.js'
-import {printDryRun, printSuccess} from '../../lib/output.js'
-import {confirmAction} from '../../lib/prompts.js'
+import {baseFlags} from '../../lib/base-command.js'
+import {MutationCommand} from '../../lib/mutation-command.js'
 
-export default class BookingsAccept extends BaseCommand {
+export default class BookingsAccept extends MutationCommand {
   public static override description = 'Accept a booking'
 
   public static override flags = {
@@ -36,18 +35,15 @@ export default class BookingsAccept extends BaseCommand {
     const path = `/bookings/${bookingId}`
     const body = {status: 'Converted'}
 
-    if (flags['dry-run']) {
-      printDryRun('PATCH', this.requireClient().resolvePath(path), body)
-      return
-    }
-
-    const confirmed = await confirmAction(`Accept booking ${bookingId}?`, flags.yes ?? false)
-
+    const confirmed = await this.confirmMutation(flags, {
+      method: 'PATCH', path, body,
+      question: `Accept booking ${bookingId}?`,
+    })
     if (!confirmed) {
       return
     }
 
-    await this.requireClient().patch<unknown>(path, body)
-    printSuccess(`Booking ${bookingId} accepted.`)
+    const response = await this.requireClient().patch<unknown>(path, body)
+    await this.renderMutation(response, {message: `Booking ${bookingId} accepted.`, tableMessageOnly: true})
   }
 }

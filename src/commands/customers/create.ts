@@ -1,10 +1,9 @@
 import {Flags} from '@oclif/core'
 
 import {extractResponseRecords} from '../../lib/api.js'
-import {BaseCommand, baseFlags} from '../../lib/base-command.js'
+import {baseFlags} from '../../lib/base-command.js'
 import {toCustomerDetail} from '../../lib/entities.js'
-import {printDryRun, printSuccess} from '../../lib/output.js'
-import {confirmAction} from '../../lib/prompts.js'
+import {MutationCommand} from '../../lib/mutation-command.js'
 import {buildAddressBody, buildRequestBody} from '../../lib/write-ops.js'
 
 const CUSTOMER_DETAIL_FIELDS = [
@@ -20,7 +19,7 @@ const CUSTOMER_DETAIL_FIELDS = [
   'zip',
 ]
 
-export default class CustomersCreate extends BaseCommand {
+export default class CustomersCreate extends MutationCommand {
   public static override description = 'Create a customer'
 
   public static override flags = {
@@ -66,13 +65,10 @@ export default class CustomersCreate extends BaseCommand {
       ['address', buildAddressBody(flags)],
     ])
 
-    if (flags['dry-run']) {
-      printDryRun('POST', this.requireClient().resolvePath(path), body)
-      return
-    }
-
-    const confirmed = await confirmAction(`Create customer '${flags.name}'?`, flags.yes ?? false)
-
+    const confirmed = await this.confirmMutation(flags, {
+      method: 'POST', path, body,
+      question: `Create customer '${flags.name}'?`,
+    })
     if (!confirmed) {
       return
     }
@@ -81,7 +77,10 @@ export default class CustomersCreate extends BaseCommand {
     const customer = toCustomerDetail(extractResponseRecords(response)[0] ?? response)
     const customerId = typeof customer.id === 'number' || typeof customer.id === 'string' ? customer.id : ''
 
-    printSuccess(`Customer created: ID ${customerId}`)
-    await this.renderRecord(customer, {defaultFields: CUSTOMER_DETAIL_FIELDS})
+    await this.renderMutation(response, {
+      message: `Customer created: ID ${customerId}`,
+      emptyMessage: 'Customer created.',
+      detail: {record: customer, fields: CUSTOMER_DETAIL_FIELDS},
+    })
   }
 }

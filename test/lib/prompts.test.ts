@@ -51,8 +51,9 @@ describe('confirmAction', () => {
     const question = vi.fn().mockResolvedValue('y')
     createInterfaceMock.mockReturnValue({close, question})
 
-    const confirmed = await confirmAction('Create customer?', false)
+    const confirmed = await confirmAction('Create customer?', false, process.stderr)
 
+    expect(createInterfaceMock).toHaveBeenCalledWith({input: process.stdin, output: process.stderr})
     expect(confirmed).toBe(true)
     expect(question).toHaveBeenCalledWith('Create customer? (y/N): ')
     expect(close).toHaveBeenCalledOnce()
