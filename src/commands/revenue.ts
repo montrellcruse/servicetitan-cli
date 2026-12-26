@@ -73,7 +73,8 @@ export default class Revenue extends BaseCommand {
   }
 }
 
-function formatMoney(value: number): string {
+function formatMoney(value: number | null): string {
+  if (value === null) return 'Unavailable'
   return new Intl.NumberFormat('en-US', {
     currency: 'USD',
     style: 'currency',

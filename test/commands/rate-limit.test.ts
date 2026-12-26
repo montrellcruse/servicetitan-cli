@@ -5,7 +5,7 @@ import {ServiceTitanApiError, ServiceTitanClient} from '../../src/lib/client.js'
 
 /**
  * Rate-limit tests — covers 429 retry/backoff behaviour, pagination
- * mid-stream retries, and the 12-second throttle on Report 175 calls.
+ * mid-stream retries, and the 60-second throttle on Report 175 calls.
  */
 describe('ServiceTitanClient rate limiting', () => {
   afterEach(() => {
@@ -211,9 +211,9 @@ describe('ServiceTitanClient rate limiting', () => {
     expect(callCount).toBe(3)
   })
 
-  // ─── 5. Reporting throttle: 12-second gap between same report calls ───────
+  // ─── 5. Reporting throttle: 60-second gap between same report calls ───────
 
-  it('enforces a 12-second gap between consecutive calls for the same report ID', async () => {
+  it('enforces a 60-second gap between consecutive calls for the same report ID', async () => {
     vi.useFakeTimers()
     const client = createClient()
     seedToken(client)
@@ -227,14 +227,34 @@ describe('ServiceTitanClient rate limiting', () => {
     // Second call for the same report — should be throttled
     const nextCall = client.get('/report-category/operations', {reportId: '175'})
 
-    // Still waiting after 11.999 s
-    await vi.advanceTimersByTimeAsync(11_999)
+    // Still waiting after 59.999 s
+    await vi.advanceTimersByTimeAsync(59_999)
     expect(getSpy).toHaveBeenCalledTimes(1)
 
-    // Released after exactly 12 s
+    // Released after exactly 60 s
     await vi.advanceTimersByTimeAsync(1)
     await nextCall
     expect(getSpy).toHaveBeenCalledTimes(2)
+  })
+
+  it('paces the report data POST path, including raw requests and concurrent waiters', async () => {
+    vi.useFakeTimers()
+    const client = createClient()
+    seedToken(client)
+    const adapter = vi.fn().mockResolvedValue({data: {}, status: 200, headers: {}})
+    const http = (client as unknown as {http: {defaults: {adapter: typeof adapter}}}).http
+    http.defaults.adapter = adapter
+    const path = '/report-category/business-unit-dashboard/reports/175/data'
+    await client.post(path, {}, {page: 1})
+    const second = client.post(path, {}, {page: 2})
+    const third = client.postRaw(client.resolvePath(path), {}, {page: 3})
+    await vi.advanceTimersByTimeAsync(59_999)
+    expect(adapter).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(adapter).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(60_000)
+    await Promise.all([second, third])
+    expect(adapter).toHaveBeenCalledTimes(3)
   })
 
   it('does NOT throttle calls for different report IDs', async () => {
@@ -267,7 +287,7 @@ describe('ServiceTitanClient rate limiting', () => {
     expect(getSpy).toHaveBeenCalledTimes(2)
   })
 
-  it('measures the 12-second gap correctly via throttleReportingCall directly', async () => {
+  it('measures the 60-second gap correctly via throttleReportingCall directly', async () => {
     vi.useFakeTimers()
     const client = createClient()
     const p = priv(client)
@@ -278,7 +298,7 @@ describe('ServiceTitanClient rate limiting', () => {
     const waitPromise = p.throttleReportingCall('175')
 
     // Should be blocked
-    await vi.advanceTimersByTimeAsync(11_999)
+    await vi.advanceTimersByTimeAsync(59_999)
 
     let resolved = false
     void waitPromise.then(() => {

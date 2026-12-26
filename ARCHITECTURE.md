@@ -214,7 +214,10 @@ The `{tenant}` placeholder in raw paths is replaced with the actual tenant ID vi
 
 ### Rate Limiting & Retry Logic
 
-**Reporting API throttle:** The Reporting API enforces a ~1 req/min per report. `throttleReportingCall(reportId)` tracks the last call timestamp per report ID and inserts a `12_000ms` minimum gap.
+**Reporting API throttle** — Each client spaces requests for the same report at least
+60 seconds apart. The request interceptor applies this to report data POSTs after
+authentication, including raw requests and retries. Separate CLI processes do
+not share a clock. See [ServiceTitan rate limits](https://developer.servicetitan.io/docs/faqs/app-keys-and-client-keys).
 
 **429 retry:** On `429 Too Many Requests`, the request is retried up to **2 times**:
 - Parses `Retry-After` header (supports seconds-as-number, seconds-as-string, and HTTP-date format)
@@ -244,25 +247,18 @@ POST /report-category/business-unit-dashboard/reports/175/data
 Body: { parameters: [{ name: 'From', value: '...' }, { name: 'To', value: '...' }] }
 ```
 
-Report 175 is ServiceTitan's native "Business Unit Dashboard → Revenue" report. It's the same data source used by the ST dashboard, and matches within rounding. The response contains rows indexed by position:
+The [report data endpoint](https://developer.servicetitan.io/docs/apis/tenant-reporting-v2/endpoints/ReportCategoryReports_GetData)
+returns positional rows with field metadata. `reportPages` validates the page
+sequence, row widths, field names, continuation flag and any supplied total
+count. It requests up to 1,000 rows per page and stops after 10 pages. Only
+`reporting run` may stop early at its requested row limit (50 by default).
 
-| Index | Field |
-|-------|-------|
-| 0 | Name |
-| 1 | CompletedRevenue |
-| 2 | OpportunityJobAverage |
-| 3 | OpportunityConversionRate |
-| 4 | Opportunity |
-| 5 | ConvertedJobs |
-| 6 | CustomerSatisfaction |
-| 7 | AdjustmentRevenue |
-| 8 | **TotalRevenue** |
-| 9 | NonJobRevenue |
-
-**Why not invoice aggregation?**
-The `/invoices` endpoint does not support server-side date filtering — it returns all invoices and expects client-side filtering. For large tenants this means paginating through thousands of records while still getting inaccurate results (no void/cancelled exclusion by default). Report 175 handles all of this server-side.
-
-**Fallback path:** When `client.post` is unavailable (test contexts using a mock that only implements `get`), the function falls back to invoice aggregation, filtering out void/cancelled and zero-value invoices.
+Revenue uses the named `TotalRevenue` and `ConvertedJobs` fields on **each** page.
+Both must be present and numeric. Converted jobs must be nonnegative whole
+numbers. If there are no conversions the average is unavailable. Missing
+columns, malformed values, failed pages and incomplete pagination fail the
+summary. Snapshot retains other metrics and records a `revenue_mtd` error.
+There is no fallback to an invoice count.
 
 ### `getSnapshotSummary(client, date)`
 

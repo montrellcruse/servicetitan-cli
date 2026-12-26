@@ -30,10 +30,9 @@ describe('snapshot summary', () => {
 
     // Report 175 POST response for revenue_mtd
     const post = vi.fn().mockResolvedValue({
-      data: [
-        // [Name, CompletedRev, OppAvg, OppConvRate, Opp, ConvertedJobs, CustSat, AdjRev, TotalRevenue, NonJobRev]
-        ['HVAC - Service', 200, 200, 1.0, 1, 1, 4.8, 0, 300, 0],
-      ],
+      fields: ['ConvertedJobs', 'TotalRevenue'].map(name => ({name, label: name})),
+      page: 1, pageSize: 1000,
+      data: [[1, 300]],
       hasMore: false,
     })
 
@@ -78,6 +77,19 @@ describe('snapshot summary', () => {
           {name: 'To', value: '2026-03-26'},
         ],
       },
+      {page: 1, pageSize: 1000},
     )
+  })
+
+  it('keeps other metrics and reports unavailable revenue when page two fails', async () => {
+    const get = vi.fn().mockResolvedValue({data: [], totalCount: 5})
+    const post = vi.fn().mockResolvedValueOnce({
+      fields: ['TotalRevenue', 'ConvertedJobs'].map(name => ({name, label: name})),
+      data: [[500, 1]], page: 1, pageSize: 1000, hasMore: true,
+    }).mockRejectedValueOnce(new Error('Report page unavailable'))
+    const summary = await getSnapshotSummary({get, post}, '2026-03-26')
+    expect(summary.revenue_mtd).toBeUndefined()
+    expect(summary.errors.revenue_mtd).toContain('Report page unavailable')
+    expect(summary.jobs_today).toBe(5)
   })
 })

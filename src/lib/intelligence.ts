@@ -1,34 +1,15 @@
-import {getPathValue, getString} from './data.js'
 import {resolveDateRange, resolvePeriodDateRange} from './date-ranges.js'
 import {paginate} from './pagination.js'
+import {reportPages, type ReportClient} from './report-data.js'
 import type {RevenuePeriod} from './date-ranges.js'
 import type {PaginatedResponse, UnknownRecord} from './types.js'
 
-interface PaginatedClient {
+interface PaginatedClient extends ReportClient {
   get<T>(path: string, params?: Record<string, unknown>): Promise<PaginatedResponse<T>>
-  post?<T>(path: string, body?: unknown, params?: Record<string, unknown>): Promise<T>
 }
 
-/**
- * Report 175 field indices (Business Unit Dashboard → "Revenue").
- * This is ST's native revenue calculation and matches the dashboard exactly.
- * TotalRevenue = CompletedRevenue + NonJobRevenue + AdjustmentRevenue
- */
-const REPORT_175_FIELD = {
-  Name: 0,
-  CompletedRevenue: 1,
-  OpportunityJobAverage: 2,
-  OpportunityConversionRate: 3,
-  Opportunity: 4,
-  ConvertedJobs: 5,
-  CustomerSatisfaction: 6,
-  AdjustmentRevenue: 7,
-  TotalRevenue: 8,
-  NonJobRevenue: 9,
-} as const
-
 export interface RevenueSummary {
-  avg_job_value: number
+  avg_job_value: number | null
   from: string
   period: RevenuePeriod
   to: string
@@ -73,82 +54,48 @@ export async function getRevenueSummary(
     to: options.to,
   })
 
-  // Use Report 175 (ST's native reporting engine) for accurate revenue figures.
-  // This matches the ST dashboard exactly — unlike invoice aggregation which
-  // returns all-time records with no server-side date filtering support.
-  if (client.post) {
-    const reportResponse = await client.post<UnknownRecord>(
-      '/report-category/business-unit-dashboard/reports/175/data',
-      {
-        parameters: [
-          {name: 'From', value: range.from},
-          {name: 'To', value: range.to},
-        ],
-      },
-    )
-
-    const reportData = (reportResponse as {data?: unknown}).data
-    const rows: unknown[][] = Array.isArray(reportData)
-      ? (reportData as unknown[]).filter(Array.isArray) as unknown[][]
-      : []
-
-    let totalRevenue = 0
-    let totalJobs = 0
-
-    for (const row of rows) {
-      const revenueRaw = row[REPORT_175_FIELD.TotalRevenue]
-      const jobsRaw = row[REPORT_175_FIELD.ConvertedJobs]
-      const rowRevenue = parseFloat(typeof revenueRaw === 'number' || typeof revenueRaw === 'string' ? String(revenueRaw) : '0') || 0
-      const rowJobs = parseInt(typeof jobsRaw === 'number' || typeof jobsRaw === 'string' ? String(jobsRaw) : '0', 10) || 0
-      if (rowRevenue === 0 && rowJobs === 0) continue
-      totalRevenue += rowRevenue
-      totalJobs += rowJobs
+  const parameters = [
+    {name: 'From', value: range.from},
+    {name: 'To', value: range.to},
+  ]
+  const path = '/report-category/business-unit-dashboard/reports/175/data'
+  let totalRevenue = 0
+  let totalJobs = 0
+  for await (const {names, rows} of reportPages(client, path, parameters)) {
+    const revenue = names.indexOf('TotalRevenue')
+    const jobs = names.indexOf('ConvertedJobs')
+    if (revenue < 0 || jobs < 0) {
+      throw new Error('Report 175 requires TotalRevenue and ConvertedJobs columns.')
     }
-
-    totalRevenue = roundCurrency(totalRevenue)
-
-    return {
-      avg_job_value: totalJobs > 0 ? roundCurrency(totalRevenue / totalJobs) : 0,
-      from: range.from,
-      period,
-      to: range.to,
-      total_jobs: totalJobs,
-      total_revenue: totalRevenue,
+    for (const row of rows) {
+      totalRevenue += reportNumber(row[revenue], 'TotalRevenue')
+      totalJobs += reportNumber(row[jobs], 'ConvertedJobs')
+      if (!Number.isSafeInteger(totalJobs) || Math.abs(totalRevenue) * 100 > Number.MAX_SAFE_INTEGER) {
+        throw new Error('Report 175 totals exceed the supported numeric range.')
+      }
     }
   }
 
-  // Fallback: invoice aggregation (for test contexts without post() support)
-  const invoices = await paginate<UnknownRecord>(
-    client,
-    '/invoices',
-    {
-      createdOnOrAfter: range.from,
-      createdOnOrBefore: range.to,
-    },
-    {
-      all: true,
-      pageSize: 500,
-    },
-  )
-  const activeInvoices = invoices.filter(invoice => {
-    const status = getInvoiceStatus(invoice)
-    if (status === 'void' || status === 'voided' || status === 'cancelled' || status === 'canceled') return false
-    const total = getInvoiceTotal(invoice)
-    return total > 0
-  })
-  const totalRevenue = roundCurrency(
-    activeInvoices.reduce((sum, invoice) => sum + getInvoiceTotal(invoice), 0),
-  )
-  const totalJobs = activeInvoices.length
-
+  totalRevenue = roundCurrency(totalRevenue)
   return {
-    avg_job_value: totalJobs > 0 ? roundCurrency(totalRevenue / totalJobs) : 0,
+    avg_job_value: totalJobs > 0 ? roundCurrency(totalRevenue / totalJobs) : null,
     from: range.from,
     period,
     to: range.to,
     total_jobs: totalJobs,
     total_revenue: totalRevenue,
   }
+}
+
+function reportNumber(value: unknown, field: 'TotalRevenue' | 'ConvertedJobs'): number {
+  const parsed = typeof value === 'string' && /^[+-]?\d+(?:\.\d+)?$/.test(value.trim()) ? Number(value) : value
+  if (
+    typeof parsed !== 'number' || !Number.isFinite(parsed) ||
+    (field === 'ConvertedJobs' && (!Number.isSafeInteger(parsed) || parsed < 0))
+  ) {
+    throw new Error('Invalid ' + field + ' value in Report 175.')
+  }
+  return parsed
 }
 
 export async function getSnapshotSummary(
@@ -228,16 +175,6 @@ function getErrorMessage(error: unknown): string {
   }
 
   return 'Unknown error'
-}
-
-function getInvoiceStatus(invoice: UnknownRecord): string {
-  return (getString(invoice, ['status']) ?? '').trim().toLowerCase()
-}
-
-function getInvoiceTotal(invoice: UnknownRecord): number {
-  const total = getPathValue(invoice, 'total')
-
-  return parseFloat(typeof total === 'number' || typeof total === 'string' ? String(total) : '0')
 }
 
 function roundCurrency(value: number): number {

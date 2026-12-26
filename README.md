@@ -616,7 +616,10 @@ Body:
 
 ### reporting
 
-Run ServiceTitan reports directly from the reporting API without leaving your shell.
+`st reporting run` returns up to 50 rows by default. Set `--limit` to request
+more or fewer. Report commands read up to ten pages and wait at least a minute
+between requests for the same report within one run. Narrow the date range
+if the command reaches the page cap.
 
 ```bash
 $ st reporting list
@@ -654,7 +657,10 @@ date,completedJobs,avgTicket
 
 ### revenue
 
-Use the intelligence layer when you want business answers, not raw endpoint spelunking.
+Revenue sums Report 175's `TotalRevenue` and `ConvertedJobs` across all pages.
+Missing columns, invalid values or incomplete results fail the command.
+`st snapshot` keeps the other metrics and reports `errors.revenue_mtd` in JSON.
+With no converted jobs, the average is unavailable (JSON `null`, blank in CSV).
 
 ```text
 $ st revenue --help
