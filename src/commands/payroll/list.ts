@@ -1,8 +1,7 @@
 import {Flags} from '@oclif/core'
 
-import {extractResponseRecords} from '../../lib/api.js'
 import {BaseCommand, baseFlags} from '../../lib/base-command.js'
-import {assertDateString, toSTDateTime, toSTDateTimeExclusiveEnd} from '../../lib/date-ranges.js'
+import {getPayrollRows, payrollPageFlags} from '../../lib/payroll.js'
 import {toPayrollSummary} from '../../lib/entities.js'
 
 export default class PayrollList extends BaseCommand {
@@ -10,11 +9,18 @@ export default class PayrollList extends BaseCommand {
 
   public static override flags = {
     ...baseFlags,
+    ...payrollPageFlags,
     technician: Flags.integer({
-      description: 'Technician ID filter',
+      description: 'Technician ID (requires Technician Payrolls read access)',
+      min: 1,
+      max: Number.MAX_SAFE_INTEGER,
+      exclusive: ['employee'],
     }),
     employee: Flags.integer({
-      description: 'Employee ID filter',
+      description: 'Employee ID (requires Employee Payrolls read access)',
+      min: 1,
+      max: Number.MAX_SAFE_INTEGER,
+      exclusive: ['technician'],
     }),
     from: Flags.string({
       description: 'Period started-on-or-after date (YYYY-MM-DD)',
@@ -27,21 +33,17 @@ export default class PayrollList extends BaseCommand {
   public async run(): Promise<void> {
     const {flags} = await this.parse(PayrollList)
     await this.initializeRuntime(flags)
-    const startedOnOrAfter = flags.from
-      ? toSTDateTime(assertDateString(flags.from, 'From date'))
-      : undefined
-    const endedOnOrBefore = flags.to
-      ? toSTDateTimeExclusiveEnd(assertDateString(flags.to, 'To date'))
-      : undefined
-    const response = await this.requireClient().get<unknown>('/payrolls', {
-      employeeId: flags.employee,
-      endedOnOrBefore,
-      startedOnOrAfter,
-      technicianId: flags.technician,
-    })
-    const payrolls = extractResponseRecords(response)
+    // The generic employee and technician paths normally resolve to Settings.
+    let path = '/payrolls'
+    if (flags.employee) path = `/payroll/v2/tenant/{tenant}/employees/${flags.employee}/payrolls`
+    if (flags.technician) path = `/payroll/v2/tenant/{tenant}/technicians/${flags.technician}/payrolls`
+    const payrolls = await getPayrollRows(this.requireClient(), path, flags)
+    const rows = payrolls.map(toPayrollSummary)
+    if (this.outputFormat === 'table') {
+      for (const row of rows) row.total ??= 'Unavailable'
+    }
 
-    await this.renderRecords(payrolls.map(payroll => toPayrollSummary(payroll)), {
+    await this.renderRecords(rows, {
       defaultFields: ['id', 'employee', 'technician', 'periodStart', 'periodEnd', 'total'],
     })
   }
