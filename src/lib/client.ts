@@ -154,7 +154,15 @@ export class ServiceTitanClient {
       timeout,
     })
 
-    this.http.interceptors.request.use(async config => this.attachAuthHeaders(config))
+    this.http.interceptors.request.use(async config => {
+      const request = await this.attachAuthHeaders(config)
+      // Pace report data after authentication, including raw POSTs and retries.
+      if (request.method === 'post' && request.url?.includes('/reporting/v2/')) {
+        const id = /\/reports\/([^/?]+)\/data(?:[/?]|$)/.exec(request.url)?.[1]
+        if (id) await this.throttleReportingCall(id)
+      }
+      return request
+    })
     this.http.interceptors.response.use(
       response => response,
       (error: AxiosError) => this.handleResponseError(error),
@@ -353,18 +361,17 @@ export class ServiceTitanClient {
   }
 
   private async throttleReportingCall(reportId: string): Promise<void> {
-    const MIN_GAP_MS = 12_000
-    const last = this.reportCallTimestamps.get(reportId)
-
-    if (typeof last === 'number') {
-      const wait = MIN_GAP_MS - (Date.now() - last)
-
-      if (wait > 0) {
-        await sleep(wait)
+    const MIN_GAP_MS = 60_000
+    // Recheck after waiting in case another request consumed the slot first.
+    while (true) {
+      const last = this.reportCallTimestamps.get(reportId)
+      const now = Date.now()
+      if (last === undefined || now - last >= MIN_GAP_MS) {
+        this.reportCallTimestamps.set(reportId, now)
+        return
       }
+      await sleep(MIN_GAP_MS - (now - last))
     }
-
-    this.reportCallTimestamps.set(reportId, Date.now())
   }
 
   private async handleResponseError(error: AxiosError): Promise<unknown> {
