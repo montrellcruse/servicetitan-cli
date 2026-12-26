@@ -435,17 +435,17 @@ export function toCallSummary(input: unknown): UnknownRecord {
 }
 
 export function toPayrollSummary(input: unknown): UnknownRecord {
+  const isTechnician = getString(input, ['employeeType']) === 'Technician'
+  const employeeId = getString(input, ['employeeId', 'employee.id'])
+  const total = getNumber(input, ['total', 'grossPay', 'amount'])
   return {
     id: getIdentifier(input, ['id', 'payrollId']),
-    employee:
-      getString(input, ['employee.name', 'employeeName']) ??
-      String(getIdentifier(input, ['employeeId', 'employee.id'])),
-    technician:
-      getString(input, ['technician.name', 'technicianName']) ??
-      String(getIdentifier(input, ['technicianId', 'technician.id'])),
-    periodStart: getString(input, ['periodStart', 'startsOn', 'startDate']) ?? '',
-    periodEnd: getString(input, ['periodEnd', 'endsOn', 'endDate']) ?? '',
-    total: getNumber(input, ['total', 'grossPay', 'amount']) ?? 0,
+    employee: getString(input, ['employee.name', 'employeeName']) ?? (isTechnician ? null : employeeId ?? null),
+    technician: getString(input, ['technician.name', 'technicianName', 'technicianId', 'technician.id'])
+      ?? (isTechnician ? employeeId ?? null : null),
+    periodStart: getString(input, ['startedOn', 'periodStart', 'startsOn', 'startDate']) ?? null,
+    periodEnd: getString(input, ['endedOn', 'periodEnd', 'endsOn', 'endDate']) ?? null,
+    total: Number.isFinite(total) ? total : null,
   }
 }
 
