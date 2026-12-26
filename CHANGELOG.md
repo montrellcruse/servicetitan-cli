@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Security
+- Updated Axios, redirect handling, semver, and development dependencies to patched releases.
+- Pinned minimatch 11 for dependencies requesting 10 to retain Oclif 4 and Node 20 support. Installs that ignore the published shrinkwrap may still resolve minimatch 10.
+
 ## [0.4.4] - 2026-10-25
 
 ### Fixed
