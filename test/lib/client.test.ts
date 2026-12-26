@@ -146,7 +146,7 @@ describe('ServiceTitanClient rate limiting', () => {
 
     const nextCall = client.get('/report-category/operations', {reportId: '175'})
 
-    await vi.advanceTimersByTimeAsync(11_999)
+    await vi.advanceTimersByTimeAsync(59_999)
     expect(getSpy).toHaveBeenCalledTimes(1)
 
     await vi.advanceTimersByTimeAsync(1)

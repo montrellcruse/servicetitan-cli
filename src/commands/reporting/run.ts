@@ -1,8 +1,8 @@
 import {Flags} from '@oclif/core'
 
 import {BaseCommand, baseFlags} from '../../lib/base-command.js'
-import {isUnknownRecord} from '../../lib/api.js'
-import {assertDateString} from '../../lib/date-ranges.js'
+import {resolveOptionalDateRange} from '../../lib/date-ranges.js'
+import {reportPages} from '../../lib/report-data.js'
 
 export default class ReportingRun extends BaseCommand {
   public static override description = 'Run a ServiceTitan report'
@@ -24,45 +24,31 @@ export default class ReportingRun extends BaseCommand {
       description: 'End date (YYYY-MM-DD)',
     }),
     limit: Flags.integer({
-      description: 'Maximum number of report rows to return',
+      description: 'Maximum report rows (default 50, up to 10 pages)',
+      min: 1,
+      max: Number.MAX_SAFE_INTEGER,
     }),
   }
 
   public async run(): Promise<void> {
     const {flags} = await this.parse(ReportingRun)
     await this.initializeRuntime(flags)
-    const from = typeof flags.from === 'string' ? assertDateString(flags.from, 'From date') : undefined
-    const to = typeof flags.to === 'string' ? assertDateString(flags.to, 'To date') : undefined
-
+    const {from, to} = resolveOptionalDateRange(flags)
     // ST Reporting API uses POST with parameters in the body
     const parameters: Array<{name: string; value: string}> = []
     if (from) parameters.push({name: 'From', value: from})
     if (to) parameters.push({name: 'To', value: to})
 
-    const response = await this.requireClient().post<unknown>(
-      `/report-category/${flags.category}/reports/${flags.report}/data`,
-      {parameters},
-    )
-
-    // ST Reporting API returns {fields, data, page, ...} — extract the data rows
-    const rows = isUnknownRecord(response) && Array.isArray(response.data)
-      ? (response.data as unknown[]).slice(0, flags.limit ?? 50)
-      : limitResponseRows(response, flags.limit ?? 50)
+    const path = `/report-category/${flags.category}/reports/${flags.report}/data`
+    const rows: unknown[][] = []
+    let columns: string[] | undefined
+    for await (const page of reportPages(this.requireClient(), path, parameters, flags.limit ?? 50)) {
+      columns ??= page.names
+      if (columns.length !== page.names.length || columns.some((name, i) => name !== page.names[i])) {
+        throw new Error('Report columns changed between pages.')
+      }
+      rows.push(...page.rows)
+    }
     await this.renderPayload(rows)
   }
-}
-
-function limitResponseRows(payload: unknown, limit: number): unknown {
-  if (Array.isArray(payload)) {
-    return payload.slice(0, limit)
-  }
-
-  if (isUnknownRecord(payload) && Array.isArray(payload.data)) {
-    return {
-      ...payload,
-      data: payload.data.slice(0, limit),
-    }
-  }
-
-  return payload
 }
