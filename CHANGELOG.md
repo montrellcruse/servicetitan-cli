@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [0.4.5] - 2026-12-26
+
+### Fixed
+- Payroll now applies the right employee or technician filter, follows pagination and distinguishes unavailable totals from zero.
+- Revenue reports verify Report 175 and pace requests for additional pages.
+- Mutation previews show the exact request target without mixing status messages into JSON or CSV output.
+
 ### Security
 - Updated Axios, redirect handling, semver, and development dependencies to patched releases.
 - Pinned minimatch 11 for dependencies requesting 10 to retain Oclif 4 and Node 20 support. Installs that ignore the published shrinkwrap may still resolve minimatch 10.
